@@ -7,6 +7,8 @@ import { SubagentsTab } from "./subagents-tab"
 import { ShellTab } from "./shell-tab"
 import { ScriptsTab } from "./scripts-tab"
 import { TerminalsTab } from "./terminals-tab"
+import { useData } from "../../../context/data"
+import { Locale } from "../../../util/locale"
 import { ComposerContext } from "./context"
 import { createComposerTabs } from "./tabs"
 
@@ -21,6 +23,8 @@ export type ComposerProps = {
 
 export function Composer(props: ComposerProps) {
   const theme = useTheme()
+  const data = useData()
+  const session = createMemo(() => data.session.get(props.sessionID))
 
   const tabs = createComposerTabs({ open: () => props.open, defaultTab: () => props.defaultTab })
   const tabList = tabs.list
@@ -109,6 +113,14 @@ export function Composer(props: ComposerProps) {
                 esc
               </text>
             </box>
+            <Show when={session()?.parentID && session()?.model?.variant}>
+              {(variant) => (
+                <text paddingLeft={1} fg={theme.text.muted}>
+                  {Locale.titlecase(session()?.agent ?? "Subagent")} ·{" "}
+                  <span style={{ fg: theme.text.base }}>{variant()}</span>
+                </text>
+              )}
+            </Show>
             <SubagentsTab sessionID={props.sessionID} />
             <ShellTab sessionID={props.sessionID} />
             <ScriptsTab sessionID={props.sessionID} />
