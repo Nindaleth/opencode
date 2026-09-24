@@ -269,6 +269,7 @@ export function fromPromise(plugin: Plugin) {
             callback: (event: ToolHooks[Name]) => Promise<void> | void,
           ) => Parameters<typeof host.tool.hook<Name>>[1]
         } = {
+          definition: (callback) => (event) => Effect.promise(() => Promise.resolve(callback(event))),
           "execute.before": (callback) => (event) => {
             const adapted: ToolHooks["execute.before"] = {
               ...event,

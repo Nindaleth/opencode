@@ -3,6 +3,7 @@ export type { Metadata, Options, Result } from "@opencode/schema/tool"
 
 import { Tool } from "@opencode/schema/tool"
 import type { Agent } from "@opencode/schema/agent"
+import type { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import type { SessionMessage } from "@opencode/schema/session-message"
 import type { Types } from "effect"
@@ -49,6 +50,12 @@ export interface ToolEditor {
 }
 
 export interface ToolHooks {
+  readonly definition: {
+    readonly model: Model.Ref
+    readonly toolID: string
+    readonly builtin: boolean
+    description: string
+  }
   readonly "execute.before": {
     tool: string
     readonly info?: Info

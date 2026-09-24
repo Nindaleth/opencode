@@ -91,6 +91,7 @@ export interface Input {
   readonly webSocket?: "session"
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
+  readonly preview?: boolean
 }
 
 /** The default output limit: the catalog limit, fitted to the room the prompt leaves in the context window. */
@@ -275,7 +276,7 @@ export const layer = Layer.effect(
       const session = input.session
       const model = input.model
       const scope = { sessionID: session.id, agent: input.agent, model: model.ref, kind }
-      const tools = input.tools ?? {
+      const tools: Tool.Snapshot = input.tools ?? {
         definitions: [],
         execute: () => new Tool.Error({ message: "Tools are not available for this request" }),
       }
@@ -302,6 +303,7 @@ export const layer = Layer.effect(
               : kind === "compaction"
                 ? { maxTokens: outputLimit(model.limit, input.inputTokens) }
                 : {},
+          preview: input.preview,
         },
         Object.fromEntries(Array.from(given, ([d, t]) => [t.name, d])),
       )
@@ -313,6 +315,18 @@ export const layer = Layer.effect(
           const t = given.get(d) ?? byName.get(name)
           return t ? [[name, { ...t, description: d.description, inputSchema: d.input }] as const] : []
         }),
+      )
+      const advertised = new Map(
+        yield* Effect.forEach(Array.from(hooked), ([name, tool]) =>
+          hooks
+            .trigger("tool", "definition", {
+              model: model.ref,
+              toolID: tools.identities?.get(tool.name)?.toolID ?? tool.name,
+              builtin: tools.identities?.get(tool.name)?.builtin ?? false,
+              description: tool.description,
+            })
+            .pipe(Effect.map((event) => [name, { ...tool, description: event.description }] as const)),
+        ),
       )
       const entries = Object.entries(shaped.options)
       const generation = Object.fromEntries(
@@ -350,7 +364,7 @@ export const layer = Layer.effect(
             model.model.provider,
           ),
         ),
-        tools: Array.from(hooked, ([name, t]) => ({ ...t, name })),
+        tools: Array.from(advertised, ([name, t]) => ({ ...t, name })),
         toolChoice: input.toolChoice,
         ...generation,
         native: Object.keys(native).length === 0 ? undefined : native,
@@ -442,7 +456,7 @@ export const layer = Layer.effect(
         // including declines a tool rethrew and its wrapper attached to a Tool.Error, as Promise
         // plugin tools do.
         executeTool: (call: Parameters<Prepared["executeTool"]>[0]) =>
-          tools.execute({ ...call, definitions: hooked }).pipe(
+          tools.execute({ ...call, definitions: advertised }).pipe(
             Effect.catchCauseFilter(
               (cause) => {
                 const decline = cause.reasons

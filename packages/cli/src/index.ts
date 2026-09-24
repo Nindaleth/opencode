@@ -64,6 +64,7 @@ const Handlers = Runtime.handlers(Commands, {
   },
   login: () => import("./commands/handlers/auth/login"),
   debug: {
+    prompt: () => import("./commands/handlers/debug/prompt"),
     agents: () => import("./commands/handlers/debug/agents"),
     config: () => import("./commands/handlers/debug/config"),
     "heap-dump": () => import("./commands/handlers/debug/heap-dump"),
