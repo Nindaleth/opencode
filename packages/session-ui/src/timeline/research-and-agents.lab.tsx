@@ -329,7 +329,16 @@ const CompleteAgentWorkflow = {
           agent: "explore",
           prompt: "Inspect the timeline implementation.",
         }),
-        labTool("tool_family_shell", "shell", "completed", { command: "printf stable" }, { output: "stable" }),
+        labTool(
+          "tool_family_shell",
+          "shell",
+          "completed",
+          { command: "printf stable" },
+          {
+            output: "stable\nCommand exited with code 0.",
+            metadata: { shellID: "shell_completed", exit: 0 },
+          },
+        ),
         labTool(
           "tool_family_edit",
           "edit",

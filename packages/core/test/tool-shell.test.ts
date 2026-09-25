@@ -706,7 +706,10 @@ describe("ShellTool scanner permissions", () => {
             value: {
               status: "completed",
               metadata: { exit: 0 },
-              content: [{ type: "text", text: `${fixture.outside}\n` }],
+              content: [
+                { type: "text", text: `${fixture.outside}\n` },
+                { type: "text", text: "Command exited with code 0." },
+              ],
             },
           })
           expect(yield* Effect.promise(() => Bun.file(marker).text())).toBe("reached")
@@ -740,7 +743,10 @@ describe("ShellTool scanner permissions", () => {
           value: {
             status: "completed",
             metadata: { exit: 0 },
-            content: [{ type: "text", text: `${fixture.outside}\n` }],
+            content: [
+              { type: "text", text: `${fixture.outside}\n` },
+              { type: "text", text: "Command exited with code 0." },
+            ],
           },
         })
         expect(yield* Effect.promise(() => Bun.file(marker).text())).toBe("reached")
@@ -875,7 +881,10 @@ describe("ShellTool compound syntax approval compatibility", () => {
               value: {
                 status: "completed",
                 metadata: { exit: 0 },
-                content: [{ type: "text", text: fixture.output }],
+                content: [
+                  { type: "text", text: fixture.output },
+                  { type: "text", text: "Command exited with code 0." },
+                ],
               },
             })
           }),
@@ -926,7 +935,10 @@ describe("ShellTool ordinary shell syntax", () => {
                 value: {
                   status: "completed",
                   metadata: { exit: 0 },
-                  content: [{ type: "text", text: fixture.output }],
+                  content: [
+                    { type: "text", text: fixture.output },
+                    { type: "text", text: "Command exited with code 0." },
+                  ],
                 },
               })
             }),
@@ -1648,7 +1660,10 @@ describe("ShellTool", () => {
             const settled = yield* executeTool(registry, call({ command: helloCommand }))
             expect(settled.status).toBe("completed")
             expect(settled.metadata).toMatchObject({ exit: 0, truncated: false })
-            expect(settled.content).toEqual([{ type: "text", text: "hello" }])
+            expect(settled.content).toEqual([
+              { type: "text", text: "hello" },
+              { type: "text", text: "Command exited with code 0." },
+            ])
             expect(assertions).toMatchObject([
               {
                 sessionID,
@@ -2175,7 +2190,10 @@ describe("ShellTool", () => {
         Effect.gen(function* () {
           const result = yield* executeTool(registry, call({ command: helloCommand, timeout: 10_000 }))
           expect(result.metadata).toMatchObject({ status: "completed", exit: 0 })
-          expect(result.content).toEqual([{ type: "text", text: "hello" }])
+          expect(result.content).toEqual([
+            { type: "text", text: "hello" },
+            { type: "text", text: "Command exited with code 0." },
+          ])
           const jobs = yield* Job.Service
           expect(yield* jobs.runningBackground).toEqual([])
         }),

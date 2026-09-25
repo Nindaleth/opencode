@@ -125,8 +125,12 @@ type Output = ReturnType<typeof ShellResult.output> & {
 }
 
 const resultMessages = (output: Output, timeout?: number) => {
-  const notice = output.status === "running" ? BACKGROUND_INSTRUCTION : ShellResult.notice(output, timeout)
-  return [output.output || ShellResult.noOutput(output.exit), ...(notice ? [notice] : [])]
+  const notice =
+    output.status === "running"
+      ? BACKGROUND_INSTRUCTION
+      : (ShellResult.notice(output, timeout) ??
+        (output.status === "completed" && output.exit === 0 ? "Command exited with code 0." : undefined))
+  return [output.output || ShellResult.noOutput(notice ? undefined : output.exit), ...(notice ? [notice] : [])]
 }
 
 const toolResult = (output: Output, timeout?: number) => {
