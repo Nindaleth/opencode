@@ -275,7 +275,7 @@ export const Plugin = {
           const [last] = yield* sessions.messages({ sessionID: childID, limit: 1, order: "desc", type: "assistant" })
           if (last?.type === "assistant" && last.error !== undefined) return yield* failed(callError(last.error))
           if (Result.isFailure(resumed)) return yield* Effect.fail(resumed.failure)
-          if (output === undefined) return SubagentCompletion.text(last)
+          if (output === undefined) return SubagentCompletion.text(last ? [last] : [])
           const recorded = yield* recordedOutput(childID, output)
           if (recorded !== undefined) return recorded.value
           // One reminder per attempt: a model that answered in text usually calls the tool when told. A resumed wait
@@ -415,7 +415,7 @@ export const Plugin = {
               return yield* Effect.gen(function* () {
                 if (output === undefined) {
                   const last = yield* drainTurn(promptText)
-                  return last === undefined || last.id === askAfterID ? "" : SubagentCompletion.text(last)
+                  return last === undefined || last.id === askAfterID ? "" : SubagentCompletion.text([last])
                 }
                 if (isClosing()) return yield* fail(`Worker ${child.id} is closed.`)
                 yield* setMarker(output)
