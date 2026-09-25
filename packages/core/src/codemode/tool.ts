@@ -12,6 +12,7 @@ import type {
   Namespace as ToolNamespace,
   Result,
 } from "@opencode/schema/tool"
+import { SessionArtifact } from "@opencode/schema/session-artifact"
 import { Identifier } from "@opencode/schema/identifier"
 import { TextBoundary } from "@opencode/util/text-boundary"
 import {
@@ -252,7 +253,12 @@ export const FullInput = Schema.Struct({
 
 type RunServices = Run | CodeModeExecution.Service | Permission.Service | CodeModeAgents.Service
 
-type Settled = { output: typeof ExecuteOutput.Type; content: Array<Content>; metadata: Metadata }
+type Settled = {
+  output: typeof ExecuteOutput.Type
+  content: Array<Content>
+  metadata: Metadata
+  artifacts?: ReadonlyArray<SessionArtifact.Ref>
+}
 
 /** An execute call's run in this process, by run ID, from its start until it is waited on, cancelled or suspended. */
 type LocalRun = {
@@ -282,6 +288,7 @@ export const RunState = Schema.Struct({
   // Each call's row by its key, so a call resumed after a suspend settles the row it had.
   rows: Schema.Record(Schema.String, Schema.Number),
   files: Schema.Array(Schema.Struct({ index: Schema.Number, files: Schema.Array(ExecuteFile) })),
+  artifacts: Schema.Array(Schema.Array(SessionArtifact.Ref)),
   callIndex: Schema.Number,
   // Each durable call's output-file index, input, name and started work, taken when it starts. A run no process can
   // resume cancels the work whose start returned data.
@@ -492,6 +499,9 @@ export const create = (
       const files = yield* Ref.make<Array<CollectedFiles>>(
         restored?.files.map((item) => ({ index: item.index, files: item.files.slice() })) ?? [],
       )
+      const artifacts = yield* Ref.make<Array<ReadonlyArray<SessionArtifact.Ref>>>(
+        restored?.artifacts.map((item) => item.slice()) ?? [],
+      )
       // Changed only under the lock; each publish and the result take a copy.
       const calls: Array<ExecuteCall> = restored?.toolCalls.slice() ?? []
       const keys = new Map(Object.entries(restored?.rows ?? {}))
@@ -597,6 +607,8 @@ export const create = (
                     return Effect.void
                   }),
                 )
+                const generated = executed.artifacts
+                if (generated?.length) yield* Ref.update(artifacts, (items) => [...items, generated])
                 yield* collect(index, executed)
                 return resultValue(executed)
               }),
@@ -659,6 +671,7 @@ export const create = (
         )
         if (executed.ok === "suspended") return undefined
         const toolCalls = calls.slice()
+        const generated = (yield* Ref.get(artifacts)).flat()
         const collected = (yield* Ref.get(files))
           .toSorted((left, right) => left.index - right.index)
           .flatMap((item) => item.files)
@@ -684,12 +697,18 @@ export const create = (
           ...(value.error ? { error: true } : {}),
           ...(changed.length > 0 ? { files: changed } : {}),
         }
-        return { output: value, content, metadata }
+        return {
+          output: value,
+          content,
+          metadata,
+          ...(generated.length === 0 ? {} : { artifacts: generated }),
+        }
       }).pipe(Scope.provide(scope), Effect.ensuring(Scope.close(scope, Exit.void)))
       const state = () => ({
         toolCalls: calls.slice(),
         rows: Object.fromEntries(keys),
         files: Ref.getUnsafe(files),
+        artifacts: Ref.getUnsafe(artifacts),
         callIndex: Ref.getUnsafe(callIndex),
         durable: Object.fromEntries(durableCalls),
         before: Object.fromEntries(beforeCalls),
@@ -818,6 +837,7 @@ export const create = (
               toolCalls: [],
               rows: {},
               files: [],
+              artifacts: [],
               callIndex: 0,
               durable: {},
               before: {},

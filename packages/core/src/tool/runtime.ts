@@ -54,6 +54,7 @@ export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode 
         output: undefined,
         content: normalizeContent(result.content),
         ...(result.metadata === undefined ? {} : { metadata: result.metadata }),
+        ...(result.artifacts === undefined ? {} : { artifacts: result.artifacts }),
       }
     }
     if (!("output" in result)) return yield* new Tool.Error({ message: "Tool did not return its declared output" })
@@ -62,6 +63,7 @@ export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode 
       output,
       content: normalizeContent(result.content, output),
       ...(result.metadata === undefined ? {} : { metadata: result.metadata }),
+      ...(result.artifacts === undefined ? {} : { artifacts: result.artifacts }),
     }
   })
 

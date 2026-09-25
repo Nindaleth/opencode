@@ -4267,6 +4267,91 @@
         "summary": "Get session message"
       }
     },
+    "/api/session/{sessionID}/message/{messageID}/artifact/{key}": {
+      "get": {
+        "tags": ["session"],
+        "operationId": "session.artifact",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          },
+          {
+            "name": "messageID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.Message.ID"
+            },
+            "required": true
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError | MessageNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageNotFoundErrorEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Download a binary artifact owned by a projected assistant message in this session.",
+        "summary": "Download session artifact"
+      }
+    },
     "/api/session/{sessionID}/form": {
       "get": {
         "tags": ["session"],
@@ -27193,6 +27278,27 @@
         "required": ["_tag", "message"],
         "additionalProperties": false
       },
+      "Session.Artifact.Ref": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["key", "name", "mime", "size"],
+        "additionalProperties": false
+      },
       "Session.Event.Durable": {
         "anyOf": [
           {
@@ -27860,6 +27966,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/Session.Message.Assistant.Tool"
+                },
+                {
+                  "$ref": "#/components/schemas/Session.Message.Assistant.Artifact"
                 }
               ]
             }
@@ -27906,6 +28015,31 @@
           }
         },
         "required": ["id", "time", "type", "agent", "model", "content"],
+        "additionalProperties": false
+      },
+      "Session.Message.Assistant.Artifact": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["artifact"]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["type", "key", "name", "mime", "size"],
         "additionalProperties": false
       },
       "Session.Message.Assistant.Reasoning": {
@@ -28038,6 +28172,9 @@
           },
           {
             "$ref": "#/components/schemas/Session.Message.Assistant.Tool"
+          },
+          {
+            "$ref": "#/components/schemas/Session.Message.Assistant.Artifact"
           }
         ]
       },
@@ -34978,6 +35115,12 @@
                 "minItems": 1,
                 "items": {
                   "$ref": "#/components/schemas/Tool.Content"
+                }
+              },
+              "artifacts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Session.Artifact.Ref"
                 }
               },
               "metadata": {

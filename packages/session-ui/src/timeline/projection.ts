@@ -7,7 +7,7 @@ import type {
   SessionMessageUser,
   SessionStatus,
 } from "@opencode/client/promise"
-import { Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Match, Option, Predicate, Schema } from "effect"
 import { createComputed, createMemo, createSignal, mapArray, untrack, type Accessor } from "solid-js"
 import { currentContentDefaultOpen, currentToolHasLoadedFiles } from "../message/current-tool-state"
 import { turnCommentary } from "./commentary"
@@ -172,7 +172,9 @@ export function createReactiveTimelineProjection(input: {
   // Keep the original content objects so row renderers still read live text.
   const textParts = mapArray(
     messageParts(input.sessionMessages, (message) =>
-      message.type === "assistant" ? message.content.filter((content) => content.type !== "tool") : [],
+      message.type === "assistant"
+        ? message.content.filter((content) => content.type === "text" || content.type === "reasoning")
+        : [],
     ),
     (content) => {
       // A memo here went stale on every streamed delta, which marked the projection below pending; Solid then
@@ -197,10 +199,17 @@ export function createReactiveTimelineProjection(input: {
       input.shellToolDefaultOpen?.() ?? false,
       input.editToolDefaultOpen?.() ?? false,
       (content, showReasoning, detail, placeOf) =>
-        content.type === "tool"
-          ? renderable(content, showReasoning, detail, placeOf)
-          : (content.type === "text" || (detail ? detail.thinking.placement !== "hidden" : showReasoning)) &&
-            textVisible().get(content)!(),
+        Match.value(content).pipe(
+          Match.when({ type: "tool" }, (content) => renderable(content, showReasoning, detail, placeOf)),
+          Match.when({ type: "artifact" }, () => true),
+          Match.when({ type: "text" }, (content) => textVisible().get(content)!()),
+          Match.when(
+            { type: "reasoning" },
+            (content) =>
+              (detail ? detail.thinking.placement !== "hidden" : showReasoning) && textVisible().get(content)!(),
+          ),
+          Match.exhaustive,
+        ),
       input.timelineDetail?.(),
       input.queuedCompactionIDs?.(),
       input.turnDiffs?.(),
@@ -669,14 +678,26 @@ export namespace Timeline {
     return rows
   }
 
+  function contentID(
+    messageID: SessionMessageAssistant["id"],
+    content: Content,
+    ordinals: { text: number; reasoning: number },
+  ) {
+    return Match.value(content).pipe(
+      Match.when({ type: "tool" }, (content) => content.id),
+      Match.when({ type: "artifact" }, (content) => `${messageID}:artifact:${content.key}`),
+      Match.when({ type: "text" }, () => `${messageID}:text:${ordinals.text++}`),
+      Match.when({ type: "reasoning" }, () => `${messageID}:reasoning:${ordinals.reasoning++}`),
+      Match.exhaustive,
+    )
+  }
+
   export function resolveContent(message: SessionMessageInfo | undefined, partID: string): Content | undefined {
     if (message?.type !== "assistant") return undefined
     const ordinals = { text: 0, reasoning: 0 }
 
     for (const content of message.content) {
-      const id = content.type === "tool" ? content.id : `${message.id}:${content.type}:${ordinals[content.type]++}`
-
-      if (id === partID) return content
+      if (contentID(message.id, content, ordinals) === partID) return content
     }
   }
 
@@ -684,7 +705,7 @@ export namespace Timeline {
     const ordinals = { text: 0, reasoning: 0 }
 
     return message.content.map((content) => ({
-      id: content.type === "tool" ? content.id : `${message.id}:${content.type}:${ordinals[content.type]++}`,
+      id: contentID(message.id, content, ordinals),
       content,
     }))
   }
@@ -1008,6 +1029,8 @@ function renderable(
   if (content.type === "reasoning")
     return (detail ? detail.thinking.placement !== "hidden" : showReasoning) && !!content.text.trim()
 
+  if (content.type === "artifact") return true
+
   if (detail) return (placeOf?.(content) ?? placeContent(content, detail, "current")).placement !== "hidden"
 
   if (content.name === "todowrite") return false
@@ -1108,6 +1131,8 @@ function contentGroupType(
   if (content.type === "tool") return toolGroupType(content, shellExpanded, editExpanded, hasContextGroup)
 
   if (content.type === "text") return commentary.has(content) ? "context" : undefined
+
+  if (content.type === "artifact") return undefined
 
   return "context"
 }

@@ -89,6 +89,7 @@ export const {
     toolFile?: ToolFileSource
     onNavigateToSession?: NavigateToSessionFn
     onSessionHref?: SessionHrefFn
+    onArtifactHref?: (sessionID: string, messageID: string, key: string) => string | undefined
     /** Resolved feature flags of the session's location, from the server's experimental flag endpoint. */
     flags?: Readonly<Record<string, boolean>>
   }) => {
@@ -114,6 +115,7 @@ export const {
       },
       navigateToSession: props.onNavigateToSession,
       sessionHref: props.onSessionHref,
+      artifactHref: props.onArtifactHref,
       shellRunning: props.shellRunning,
       shellOutput: props.shellOutput,
       get turnDiff() {

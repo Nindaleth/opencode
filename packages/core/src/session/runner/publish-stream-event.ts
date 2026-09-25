@@ -611,6 +611,7 @@ export const createStreamEventPublisher = (bus: Pick<Bus.Interface, "publish">, 
       assistantMessageID,
       id,
       content,
+      ...(result.artifacts === undefined ? {} : { artifacts: result.artifacts }),
       ...(result.metadata === undefined ? {} : { metadata: result.metadata }),
       executed: tool.providerExecuted,
     })

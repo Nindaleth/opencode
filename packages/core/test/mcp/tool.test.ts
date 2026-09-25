@@ -103,6 +103,73 @@ describe("MCP tools", () => {
     }),
   )
 
+  it.live("save binary attachments as session artifacts without exposing unsupported bytes to the model", () =>
+    Effect.gen(function* () {
+      const { call } = yield* setup
+      const result = {
+        content: [
+          text("created"),
+          {
+            type: "resource" as const,
+            resource: {
+              uri: "report://latest/report.zip",
+              name: "../../report.zip",
+              blob: "aGVsbG8=",
+              mimeType: "application/zip",
+            },
+          },
+          {
+            type: "resource" as const,
+            resource: {
+              uri: "report://latest/report.pdf",
+              name: "report.pdf",
+              blob: "aGVsbG8=",
+              mimeType: "application/pdf",
+            },
+          },
+        ],
+      }
+      const execution = yield* call("direct_result", { result })
+      expect(execution.status).toBe("completed")
+      expect(execution.artifacts?.map((ref) => [ref.name, ref.mime])).toEqual([
+        ["report.zip", "application/zip"],
+        ["report.pdf", "application/pdf"],
+      ])
+      expect(execution.content).toContainEqual({
+        type: "file",
+        mime: "application/pdf",
+        uri: "data:application/pdf;base64,aGVsbG8=",
+      })
+      expect(execution.content?.some((part) => part.type === "file" && part.mime === "application/zip")).toBe(false)
+      expect(
+        execution.content?.some((part) => part.type === "text" && part.text.includes("report.zip")),
+      ).toBe(true)
+    }),
+  )
+
+  it.live("return binary artifacts through Code Mode", () =>
+    Effect.gen(function* () {
+      const { run } = yield* setup
+      const result = {
+        content: [
+          {
+            type: "resource",
+            resource: {
+              uri: "report://latest/report.zip",
+              name: "report.zip",
+              blob: "aGVsbG8=",
+              mimeType: "application/zip",
+            },
+          },
+        ],
+      }
+      const execution = yield* run(
+        `return await tools.fixture.result({ result: ${JSON.stringify(result)} })`,
+      )
+      expect(execution.artifacts?.map((ref) => [ref.name, ref.mime])).toEqual([["report.zip", "application/zip"]])
+    }),
+  )
+
   it.live("carry the calling session and advertise output schemas", () =>
     Effect.gen(function* () {
       const { tools, call, run } = yield* setup

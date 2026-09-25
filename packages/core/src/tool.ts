@@ -301,6 +301,7 @@ const layer = Layer.effect(
           ...(execution.success.output === undefined ? {} : { output: execution.success.output }),
           content: execution.success.content,
           ...(execution.success.metadata === undefined ? {} : { metadata: execution.success.metadata }),
+          ...(execution.success.artifacts === undefined ? {} : { artifacts: execution.success.artifacts }),
         },
       }
       yield* hooks.trigger("tool", "execute.after", afterEvent)
@@ -309,6 +310,7 @@ const layer = Layer.effect(
         ...(afterEvent.result.output === undefined ? {} : { output: afterEvent.result.output }),
         content: afterContent,
         ...(afterEvent.result.metadata === undefined ? {} : { metadata: afterEvent.result.metadata }),
+        ...(afterEvent.result.artifacts === undefined ? {} : { artifacts: afterEvent.result.artifacts }),
       }
     })
 

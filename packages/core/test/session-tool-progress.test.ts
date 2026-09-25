@@ -18,6 +18,7 @@ import { SessionMessage } from "@opencode/core/session/message"
 import { SessionProjector } from "@opencode/core/session/projector"
 import { SessionTable, SessionMessageTable } from "@opencode/core/session/sql"
 import { SessionHistory } from "@opencode/core/session/history"
+import { toLLMMessages } from "@opencode/core/session/runner/to-llm-message"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(
@@ -30,6 +31,78 @@ const model = { id: Model.ID.make("model"), providerID: Provider.ID.make("provid
 const content = (text: string) => [{ type: "text" as const, text }] as const
 
 describe("Session tool progress", () => {
+  it.effect("MCP downloads project as independent assistant content without entering model history", () =>
+    Effect.gen(function* () {
+      const { db } = yield* Database.Service
+      const service = yield* Bus.Service
+      const sessionID = Session.ID.make("ses_artifact_projection")
+      yield* db
+        .insert(ProjectTable)
+        .values({ id: Project.ID.global, worktree: AbsolutePath.make("/project"), sandboxes: [] })
+        .onConflictDoNothing()
+        .run()
+        .pipe(Effect.orDie)
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: sessionID,
+          project_id: Project.ID.global,
+          slug: "artifact",
+          directory: "/project",
+          version: "test",
+        })
+        .run()
+        .pipe(Effect.orDie)
+      const assistantMessageID = SessionMessage.ID.create()
+      yield* service.publish(SessionEvent.Step.Started, {
+        sessionID,
+        assistantMessageID,
+        agent: Agent.ID.make("build"),
+        model,
+        started: 0,
+      })
+      yield* service.publish(SessionEvent.Tool.Input.Started, {
+        sessionID,
+        assistantMessageID,
+        id: "binary",
+        name: "download",
+      })
+      yield* service.publish(SessionEvent.Tool.Called, {
+        sessionID,
+        assistantMessageID,
+        id: "binary",
+        input: {},
+        executed: false,
+      })
+      yield* service.publish(SessionEvent.Tool.Success, {
+        sessionID,
+        assistantMessageID,
+        id: "binary",
+        content: content("Download available"),
+        artifacts: [{ key: "blob_123", name: "report.zip", mime: "application/zip", size: 5 }],
+        executed: false,
+      })
+      const row = yield* db
+        .select()
+        .from(SessionMessageTable)
+        .where(eq(SessionMessageTable.id, assistantMessageID))
+        .get()
+        .pipe(Effect.orDie)
+      if (!row) return yield* Effect.die("Missing projected assistant")
+      const [withParts = row] = yield* SessionHistory.withParts(db, [row])
+      const message = Schema.decodeUnknownSync(SessionMessage.Assistant)({
+        ...withParts.data,
+        id: row.id,
+        type: row.type,
+      })
+      expect(message.content).toMatchObject([
+        { type: "tool", state: { status: "completed", content: [{ type: "text", text: "Download available" }] } },
+        { type: "artifact", key: "blob_123", name: "report.zip", mime: "application/zip", size: 5 },
+      ])
+      expect(JSON.stringify(toLLMMessages([message], model))).not.toContain("blob_123")
+    }),
+  )
+
   it.effect("keeps progress live-only and terminal settlements durable", () =>
     Effect.gen(function* () {
       const { db } = yield* Database.Service

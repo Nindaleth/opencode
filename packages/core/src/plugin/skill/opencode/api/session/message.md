@@ -6,6 +6,12 @@ Retrieve one message of the session by ID.
 
 Returns: `{ data: Session.Message.Info }`
 
+## GET /api/session/{sessionID}/message/{messageID}/artifact/{key}
+
+Download a binary artifact owned by a projected assistant message in this session.
+
+Returns: application/octet-stream
+
 ## GET /api/session/{sessionID}/message
 
 List a session's messages, optionally filtered by type. Follow cursor.next or cursor.previous with the same type filter. Items still in the inbox aren't included.

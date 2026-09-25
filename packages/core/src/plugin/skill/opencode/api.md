@@ -132,6 +132,7 @@ Call any endpoint below from Code Mode with `fetch("opencode:///api/...")`. Each
 ## api/session/message.md
 
 - GET /api/session/{sessionID}/message/{messageID}: Get session message
+- GET /api/session/{sessionID}/message/{messageID}/artifact/{key}: Download session artifact
 - GET /api/session/{sessionID}/message: Get session messages
 
 ## api/session/model.md
