@@ -75,6 +75,7 @@ export const savedKey = (input: {
             oauth: null,
             disabled: null,
             pool: null,
+            skip_tls_verify: null,
           } satisfies Record<keyof Mcp.RemoteConfig | "workspaceID" | "credential", Schema.Json>)
         : ({
             workspaceID: input.workspaceID ?? null,

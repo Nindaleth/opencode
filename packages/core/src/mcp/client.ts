@@ -593,7 +593,10 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
     const dialed = McpTarget.dialUrl(target.url, target.config.codemode)
     const open = Effect.fnUntraced(function* (url: URL, protocol: ConfigMCP.Protocol, startup?: number) {
       session.transport = new StreamableHTTPClientTransport(url, {
-        requestInit: target.config.headers ? { headers: target.config.headers } : undefined,
+        requestInit: {
+          headers: target.config.headers,
+          ...(target.config.skip_tls_verify ? { tls: { rejectUnauthorized: false } } : {}),
+        },
         authProvider: options.authProvider,
         fetch,
       })

@@ -19,7 +19,9 @@ type Interceptor = (
  * sessionful 2025 transport per client, which `restart` forgets, as a restarted server does. `intercept` answers
  * requests before the server does, for refusals, outages, held requests and protocol quirks.
  */
-export const serve = (spec: Spec & { readonly era: Era }) =>
+export const serve = (
+  spec: Spec & { readonly era: Era; readonly tls?: { readonly cert: string; readonly key: string } },
+) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const state: State = { added: [] }
@@ -60,6 +62,7 @@ export const serve = (spec: Spec & { readonly era: Era }) =>
       const log: Array<Record<string, unknown>> = []
       const http = Bun.serve({
         port: 0,
+        tls: spec.tls,
         // Event and listen streams stay open with nothing to send.
         idleTimeout: 0,
         fetch: async (request) => {

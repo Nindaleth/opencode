@@ -24890,6 +24890,9 @@
               "type": "string"
             }
           },
+          "skip_tls_verify": {
+            "type": "boolean"
+          },
           "oauth": {
             "anyOf": [
               {

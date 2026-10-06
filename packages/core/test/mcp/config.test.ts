@@ -5,11 +5,30 @@ import { Mcp } from "@opencode/core/mcp/index"
 import { State } from "@opencode/core/state"
 import { Deferred, Effect, Fiber, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
+import { cert, key } from "../fixture/mcp-tls"
 import { testEffect } from "../lib/effect"
 import { serve, type Fixture } from "./fixture/http"
 import { integration, remote, until, world } from "./harness"
 
 const it = testEffect(Layer.empty)
+
+for (const era of ["modern", "legacy"] as const) {
+  it.live(`skips TLS verification only for the opted-in remote server (${era})`, () =>
+    Effect.gen(function* () {
+      const server = yield* serve({ era, tls: { cert, key } })
+      const place = yield* (yield* world).open({
+        servers: {
+          trusted: remote(server.url, { skip_tls_verify: true }),
+          verified: remote(server.url),
+        },
+      })
+      expect((yield* place.settled("trusted")).status).toBe("connected")
+      const status = yield* place.settled("verified")
+      expect(status.status).toBe("failed")
+      if (status.status === "failed") expect(status.error).toMatch(/certificate|self.signed/i)
+    }),
+  )
+}
 
 /** Holds every request `matches` picks until the test releases them. */
 const hold = (server: Fixture, matches: (request: Request, body: Record<string, unknown> | undefined) => boolean) =>

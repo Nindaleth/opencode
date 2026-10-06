@@ -108,6 +108,7 @@ export const key = (input: RemoteKey | LocalKey) => {
       credential: input.credential ?? null,
       url: input.config.url,
       headers: fingerprint(input.config.headers),
+      skip_tls_verify: input.config.skip_tls_verify ?? false,
       oauth:
         oauth === false
           ? false
