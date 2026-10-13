@@ -20,6 +20,8 @@ export interface Spec {
   readonly resources?: false
   /** Sends no instructions. */
   readonly instructions?: false
+  /** Extra tools listed after the fixed ones, for configuration and permission tests. */
+  readonly extraTools?: ReadonlyArray<string>
 }
 
 export type Era = "modern" | "legacy"
@@ -90,6 +92,7 @@ export function make(spec: Spec, state: State, changed: () => void) {
           outputSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
         },
         ...state.added.map((name) => ({ name, inputSchema: object })),
+        ...(spec.extraTools ?? []).map((name) => ({ name, inputSchema: object })),
       ],
     }),
   )

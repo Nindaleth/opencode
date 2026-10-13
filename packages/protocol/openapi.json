@@ -24806,6 +24806,9 @@
               "type": "string"
             }
           },
+          "permission_resources": {
+            "$ref": "#/components/schemas/Mcp.PermissionResources"
+          },
           "disabled": {
             "type": "boolean"
           },
@@ -24869,6 +24872,14 @@
         },
         "additionalProperties": false
       },
+      "Mcp.PermissionResources": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Map raw MCP tool names to top-level string arguments used as permission resources and saved patterns."
+      },
       "Mcp.Protocol": {
         "type": "string",
         "enum": ["legacy", "auto", "2026-07-28"],
@@ -24889,6 +24900,9 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "permission_resources": {
+            "$ref": "#/components/schemas/Mcp.PermissionResources"
           },
           "skip_tls_verify": {
             "type": "boolean"

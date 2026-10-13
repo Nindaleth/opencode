@@ -30,6 +30,32 @@ for (const era of ["modern", "legacy"] as const) {
   )
 }
 
+it.live("maps own permission resource entries by raw tool name and refreshes them with config", () =>
+  Effect.gen(function* () {
+    const server = yield* serve({ era: "modern", extraTools: ["toString", "constructor", "run"] })
+    const places = yield* world
+    const config = (permission_resources: Record<string, string>) => remote(server.url, { permission_resources })
+    const place = yield* places.open({
+      servers: { fixture: config({ toString: "operation", constructor: "command", echo: "text" }) },
+    })
+    expect((yield* place.settled("fixture")).status).toBe("connected")
+    const resources = () =>
+      place.mcp
+        .tools()
+        .pipe(Effect.map((tools) => Object.fromEntries(tools.map((tool) => [tool.name, tool.permissionResource]))))
+    expect(yield* resources()).toMatchObject({
+      toString: "operation",
+      constructor: "command",
+      echo: "text",
+    })
+    expect((yield* resources()).run).toBeUndefined()
+
+    yield* place.configure({ servers: { fixture: config({ result: "text" }) } })
+    yield* until("permission resource refresh", resources(), (current) => current.result === "text")
+    expect((yield* resources()).echo).toBeUndefined()
+  }),
+)
+
 /** Holds every request `matches` picks until the test releases them. */
 const hold = (server: Fixture, matches: (request: Request, body: Record<string, unknown> | undefined) => boolean) =>
   Effect.gen(function* () {

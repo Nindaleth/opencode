@@ -92,13 +92,15 @@ export const key = (input: RemoteKey | LocalKey) => {
     catalog: input.config.timeout?.catalog ?? null,
     execution: input.config.timeout?.execution ?? null,
   } satisfies Record<keyof Mcp.TimeoutConfig, Schema.Json>
-  // `disabled` and `pool` decide whether this connection opens, not how it behaves.
+  // `disabled`, `pool` and `permission_resources` decide whether this connection opens or how its tools are
+  // authorized, not how the connection itself behaves.
   const common = {
     type: input.config.type,
     timeout,
     protocol: input.config.protocol ?? "auto",
     disabled: null,
     pool: null,
+    permission_resources: null,
   }
   if ("credential" in input) {
     const oauth = input.config.oauth

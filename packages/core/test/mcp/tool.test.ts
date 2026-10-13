@@ -20,31 +20,37 @@ const SESSION = Session.ID.make("ses_mcp_tool")
 
 // What the model sees from MCP tools, through the tool registry of a Location connected to the fixture both directly
 // (`direct`, Code Mode off) and through Code Mode (`fixture`). Permission decisions come from `decide`.
-const setup = Effect.gen(function* () {
-  const server = yield* serve({ era: "modern", events: true })
-  const asked: Permission.AssertInput[] = []
-  const decision: { current: Effect.Effect<void, Permission.Error> } = { current: Effect.void }
-  const places = yield* world
-  const permission = permissionLayer({
-    assert: (input) => Effect.suspend(() => (asked.push(input), decision.current)),
-  })
-  const place = yield* places.open({
-    servers: { fixture: remote(server.url), direct: remote(server.url, { codemode: false }) },
-    permission,
-  })
-  const tools = place.tools
-  yield* place.settled("fixture")
-  yield* place.settled("direct")
-  yield* place.mcpTool.flush
-  const call = (name: string, input: Record<string, unknown> = {}) =>
-    executeTool(tools, {
-      sessionID: SESSION,
-      ...toolIdentity,
-      call: { type: "tool-call", id: `call_${name}`, name, input },
+const makeSetup = (input: { permissionResources?: Record<string, string> } = {}) =>
+  Effect.gen(function* () {
+    const server = yield* serve({ era: "modern", events: true })
+    const asked: Permission.AssertInput[] = []
+    const decision: { current: Effect.Effect<void, Permission.Error> } = { current: Effect.void }
+    const places = yield* world
+    const permission = permissionLayer({
+      assert: (input) => Effect.suspend(() => (asked.push(input), decision.current)),
     })
-  const run = (code: string) => call("execute", { code })
-  return { server, place, tools, permission, asked, decision, call, run }
-})
+    const place = yield* places.open({
+      servers: {
+        fixture: remote(server.url, { permission_resources: input.permissionResources }),
+        direct: remote(server.url, { codemode: false, permission_resources: input.permissionResources }),
+      },
+      permission,
+    })
+    const tools = place.tools
+    yield* place.settled("fixture")
+    yield* place.settled("direct")
+    yield* place.mcpTool.flush
+    const call = (name: string, input: Record<string, unknown> = {}) =>
+      executeTool(tools, {
+        sessionID: SESSION,
+        ...toolIdentity,
+        call: { type: "tool-call", id: `call_${name}`, name, input },
+      })
+    const run = (code: string) => call("execute", { code })
+    return { server, place, tools, permission, asked, decision, call, run }
+  })
+
+const setup = makeSetup()
 
 const text = (value: string) => ({ type: "text" as const, text: value })
 
@@ -141,9 +147,7 @@ describe("MCP tools", () => {
         uri: "data:application/pdf;base64,aGVsbG8=",
       })
       expect(execution.content?.some((part) => part.type === "file" && part.mime === "application/zip")).toBe(false)
-      expect(
-        execution.content?.some((part) => part.type === "text" && part.text.includes("report.zip")),
-      ).toBe(true)
+      expect(execution.content?.some((part) => part.type === "text" && part.text.includes("report.zip"))).toBe(true)
     }),
   )
 
@@ -163,9 +167,7 @@ describe("MCP tools", () => {
           },
         ],
       }
-      const execution = yield* run(
-        `return await tools.fixture.result({ result: ${JSON.stringify(result)} })`,
-      )
+      const execution = yield* run(`return await tools.fixture.result({ result: ${JSON.stringify(result)} })`)
       expect(execution.artifacts?.map((ref) => [ref.name, ref.mime])).toEqual([["report.zip", "application/zip"]])
     }),
   )
@@ -232,7 +234,9 @@ describe("MCP tools", () => {
           reason: "Search is disabled",
         }),
       )
-      expect((yield* run("return await tools.fixture.echo({})")).content).toEqual([text("Error: Search is disabled\n    at <program>:1:14")])
+      expect((yield* run("return await tools.fixture.echo({})")).content).toEqual([
+        text("Error: Search is disabled\n    at <program>:1:14"),
+      ])
       expect(yield* call("direct_echo")).toEqual({
         status: "error",
         error: { type: "permission.rejected", message: "Search is disabled" },
@@ -243,6 +247,41 @@ describe("MCP tools", () => {
         error: { type: "permission.rejected", message: "Search the docs instead" },
       })
       expect(server.seen.calls).toEqual(["echo"])
+    }),
+  )
+
+  it.live("uses configured permission resources for direct and Code Mode MCP calls", () =>
+    Effect.gen(function* () {
+      const { call, run, asked, server } = yield* makeSetup({ permissionResources: { echo: "text" } })
+      expect(yield* call("direct_echo", { text: "sysinfo.hostname.get" })).toMatchObject({ status: "completed" })
+      expect(asked.at(-1)).toMatchObject({
+        action: "direct_echo",
+        resources: ["sysinfo.hostname.get"],
+        save: ["sysinfo.hostname.get"],
+      })
+      expect(yield* run('return await tools.fixture.echo({ text: "sysinfo.cpu.get" })')).toMatchObject({
+        status: "completed",
+      })
+      expect(asked.at(-1)).toMatchObject({
+        action: "fixture_echo",
+        resources: ["sysinfo.cpu.get"],
+        save: ["sysinfo.cpu.get"],
+      })
+      expect(server.seen.calls).toEqual(["echo", "echo"])
+    }),
+  )
+
+  it.live("rejects missing or empty permission resource arguments before authorization", () =>
+    Effect.gen(function* () {
+      const { call, asked, server } = yield* makeSetup({ permissionResources: { echo: "text" } })
+      for (const input of [{}, { text: "" }]) {
+        const result = yield* call("direct_echo", input)
+        expect(result.status).toBe("error")
+        expect(result.error?.message).toContain("requires a non-empty string")
+      }
+      expect((yield* call("direct_echo", { text: 1 })).status).toBe("error")
+      expect(asked).toEqual([])
+      expect(server.seen.calls).toEqual([])
     }),
   )
 
