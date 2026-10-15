@@ -759,6 +759,33 @@ test("loads a running subagent's question without polling idle subagents on ever
   expect(forms.toSorted()).toEqual([`/api/session/${runningID}/form`, `/api/session/${sessionID}/form`].toSorted())
 })
 
+test("offers no Allow always when the permission has nothing to save", async ({ page }) => {
+  await mockServer(page, {
+    sessionPermissions: {
+      [sessionID]: [
+        {
+          id: "permission-request",
+          sessionID,
+          permission: "shield_oam_command",
+          patterns: ["monitor.processes.restart"],
+          metadata: {},
+          always: [],
+        },
+      ],
+    },
+  })
+
+  await page.goto(sessionHref(sessionID))
+  await expectSessionTitle(page, title)
+
+  const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+  await expect(permission.getByText("monitor.processes.restart")).toBeVisible()
+  await expect(permission.locator('[data-slot="permission-footer-actions"] button')).toHaveText([
+    "Deny",
+    "Allow once",
+  ])
+})
+
 test("recovers a running child session's permission on load and across reconnects without polling idle subagents", async ({
   page,
 }) => {

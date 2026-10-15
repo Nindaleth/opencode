@@ -253,7 +253,12 @@ const layer = Layer.effect(
       const policy = ManagedPolicy.toolPolicy(statements, input, options)
       if (policy?.effect === "deny") return { effect: "deny" as const, message: policy.message, policy: base }
       const saveDenied = ManagedPolicy.saveDenied(statements, input, options)
-      const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
+      // Ask rules with offer_always: false must prompt every time, so saved approvals cannot skip them.
+      const locked = input.resources.some((resource) => {
+        const rule = PermissionPolicy.evaluate(base, input.action, resource, options)
+        return rule.effect === "ask" && rule.offer_always === false
+      })
+      const effective = saveDenied || locked ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
       const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
       const event = yield* hooks.trigger("permission", "evaluate", {
         sessionID: input.sessionID,
@@ -274,7 +279,7 @@ const layer = Layer.effect(
           policy: effective,
         }
       }
-      const save = saveDenied ? undefined : input.save
+      const save = saveDenied || locked ? undefined : input.save
       if (event.effect !== "ask" || unattended === undefined)
         return { effect: event.effect, message: event.message, policy: effective, save }
       // When an evaluate hook downgraded `allow` to `ask`, unattended rules must explicitly allow the request
