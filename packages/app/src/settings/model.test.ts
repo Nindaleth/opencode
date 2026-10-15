@@ -108,6 +108,7 @@ describe("settings schema", () => {
         mobileTitlebarPosition: "top",
         followUpBehavior: "steer",
         questionSubmitKey: "enter",
+        nextSteps: true,
       },
       appearance: {
         fontSize: 14,
@@ -165,6 +166,7 @@ describe("settings schema", () => {
         timelineWidth: "invalid",
         questionComposer: "invalid",
         sidebarOrganize: "off",
+        nextSteps: "yes",
       },
       appearance: { fontSize: "large", mono: "Custom Mono", tabLayout: "vertical", showProjectName: true },
       permissions: { autoApprove: true, autoApproveProjects: { on: true, off: false, bad: "yes" } },
@@ -183,6 +185,7 @@ describe("settings schema", () => {
       backgroundActivity: "left",
       timelineWidth: "comfortable",
       sidebarOrganize: "list",
+      nextSteps: true,
     })
     expect(settings.appearance).toEqual({
       fontSize: 14,

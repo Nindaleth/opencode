@@ -325,6 +325,18 @@ export const SettingsGeneral: Component = () => {
         <FollowUpBehaviorSetting />
 
         <SettingsRow
+          title={language.t("settings.general.row.nextSteps.title")}
+          description={language.t("settings.general.row.nextSteps.description")}
+        >
+          <div data-action="settings-next-steps">
+            <Switch
+              checked={settings.general.nextSteps()}
+              onChange={(checked) => settings.general.setNextSteps(checked)}
+            />
+          </div>
+        </SettingsRow>
+
+        <SettingsRow
           title={language.t("settings.general.row.sharedSidePanel.title")}
           description={language.t("settings.general.row.sharedSidePanel.description")}
         >

@@ -1,5 +1,6 @@
 import type { SessionMessageAssistant } from "@opencode/client/promise"
 import { Match, Switch } from "solid-js"
+import type { SessionNextStepsActions } from "../../actions"
 import { ArtifactContent } from "../../message/artifact-content"
 import { AssistantTextContent } from "../../message/message-content"
 import {
@@ -23,6 +24,7 @@ export function AssistantContent(props: {
   contentID: string
   showAssistantCopyPartID?: string | null
   keepCopyVisible?: boolean
+  nextSteps?: SessionNextStepsActions
   turnDurationMs?: number | null
   turnTokensPerSecond?: number
   sources?: TurnSources
@@ -51,6 +53,8 @@ export function AssistantContent(props: {
             turnTokensPerSecond={props.turnTokensPerSecond}
             sources={props.sources}
             onOpenSources={props.onOpenSources}
+            nextSteps={props.nextSteps}
+            onContentRendered={props.onContentRendered}
           />
         )}
       </Match>
