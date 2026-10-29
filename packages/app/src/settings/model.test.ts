@@ -109,6 +109,7 @@ describe("settings schema", () => {
         followUpBehavior: "steer",
         questionSubmitKey: "enter",
         nextSteps: true,
+        linkFavicons: false,
       },
       appearance: {
         fontSize: 14,

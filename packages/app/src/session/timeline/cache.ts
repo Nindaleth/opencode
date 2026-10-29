@@ -83,6 +83,7 @@ export function createTimelineCache(
         const openSession = select(() => markdown?.openSession)
         const sessionTitle = select(() => markdown?.sessionTitle)
         const sessionMenu = select(() => markdown?.sessionMenu)
+        const linkFavicons = select(() => markdown?.linkFavicons)
         const turnDiff = select(() => data.turnDiff)
 
         const view = () =>
@@ -159,6 +160,9 @@ export function createTimelineCache(
                     // An app-wide setting, so every view follows it, detached or not.
                     get codeWrap() {
                       return markdown?.codeWrap
+                    },
+                    get linkFavicons() {
+                      return linkFavicons()
                     },
                   },
                   view,

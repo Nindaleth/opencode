@@ -65,6 +65,7 @@ const context = createContext<{
   readonly sessionMenu?: SessionReferenceMenu
   readonly codeBlocks?: MarkdownCodeBlocks
   readonly codeWrap?: boolean
+  readonly linkFavicons?: boolean
 }>()
 
 export function MarkdownProvider(
@@ -80,6 +81,8 @@ export function MarkdownProvider(
     codeBlocks?: MarkdownCodeBlocks | false
     /** Whether code blocks wrap long lines by default; inherited when omitted. Each block can still switch. */
     codeWrap?: boolean
+    /** Show favicons of external links. Their hostnames are sent to Google's favicon service. */
+    linkFavicons?: boolean
   }>,
 ) {
   const parent = useMarkdown()
@@ -115,6 +118,9 @@ export function MarkdownProvider(
         },
         get codeWrap() {
           return props.codeWrap ?? parent?.codeWrap
+        },
+        get linkFavicons() {
+          return props.linkFavicons ?? parent?.linkFavicons
         },
       }}
     >

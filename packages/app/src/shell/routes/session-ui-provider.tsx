@@ -294,6 +294,7 @@ export function SessionUIProvider(
           sessionTitle={sessionTitle}
           sessionMenu={(target) => setReferenceMenu({ ...target })}
           codeWrap={settings.general.wrapCodeBlocks()}
+          linkFavicons={settings.general.linkFavicons()}
         >
           <SessionExportProvider>{props.children}</SessionExportProvider>
           <SessionReferenceMenu
