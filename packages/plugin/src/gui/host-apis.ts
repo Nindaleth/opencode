@@ -1131,8 +1131,8 @@ export interface System {
   save(file: {
     /** The suggested file name. */
     readonly name: string
-    /** The file's content. */
-    readonly content: string
+    /** UTF-8 text or raw bytes, saved without text conversion. */
+    readonly content: string | Uint8Array
   }): Promise<boolean>
   /**
    * Opens an HTTP, HTTPS or mail URL in the system application. Files and other schemes are not launched. For links

@@ -2,7 +2,7 @@ export * as DesktopFiles from "./index"
 
 import { execFile, spawn } from "node:child_process"
 import { app, clipboard, dialog, nativeImage, shell, webContents } from "electron"
-import { Context, Effect, FileSystem, Layer, Path } from "effect"
+import { Context, Effect, FileSystem, Layer, Path, Predicate } from "effect"
 import type { DirectoryPickerOptions, FilePickerOptions, SaveFilePickerOptions } from "../../shared/ipc-contract"
 import { scoped } from "../native/logging"
 import { nativeT } from "../native/translations"
@@ -122,7 +122,10 @@ function make(
     }),
     readPickedFile: pickedFiles.read,
     releasePickedFiles: pickedFiles.release,
-    saveFile: Effect.fn("DesktopFiles.saveFile")(function* (options: SaveFilePickerOptions, content: string) {
+    saveFile: Effect.fn("DesktopFiles.saveFile")(function* (
+      options: SaveFilePickerOptions,
+      content: string | Uint8Array,
+    ) {
       const defaultPath = yield* start(options?.defaultPath, true)
 
       const result = yield* Effect.promise(() =>
@@ -135,7 +138,7 @@ function make(
       if (result.canceled) return false
 
       if (!result.filePath) return false
-      yield* fs.writeFile(result.filePath, new TextEncoder().encode(content))
+      yield* fs.writeFile(result.filePath, Predicate.isString(content) ? new TextEncoder().encode(content) : content)
 
       return true
     }),
