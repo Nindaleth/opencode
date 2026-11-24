@@ -2504,6 +2504,49 @@ test("direct model panel keeps native V2 light search and options readable on a 
   }
 })
 
+test("direct model panel sorts each provider section case-insensitively", async () => {
+  const theme = await nativeLightTheme()
+  const [providers] = createSignal<RunProvider[] | undefined>([
+    {
+      id: "opencode",
+      name: "opencode",
+      models: {
+        upper: model({ id: "upper", name: "Alpha" }),
+        lower: model({ id: "lower", name: "alpha" }),
+        beta: model({ id: "beta", name: "beta" }),
+        charlie: model({ id: "charlie", name: "charlie" }),
+      },
+    },
+  ])
+  const [current] = createSignal<RunInput["model"]>()
+  const app = await testRender(
+    () => (
+      <box width={100} height={RUN_COMMAND_PANEL_ROWS}>
+        <RunModelSelectBody
+          theme={() => theme.footer}
+          providers={providers}
+          current={current}
+          onClose={() => {}}
+          onSelect={() => {}}
+        />
+      </box>
+    ),
+    { width: 100, height: RUN_COMMAND_PANEL_ROWS + 1 },
+  )
+
+  try {
+    await app.renderOnce()
+    const frame = app.captureCharFrame()
+
+    expect(frame.indexOf("Alpha")).toBeLessThan(frame.indexOf("alpha"))
+    expect(frame.indexOf("alpha")).toBeLessThan(frame.indexOf("beta"))
+    expect(frame.indexOf("beta")).toBeLessThan(frame.indexOf("charlie"))
+  } finally {
+    app.renderer.destroy()
+    theme.block.syntax?.destroy()
+  }
+})
+
 test("direct permission buttons use secondary text over the native V2 light pane", async () => {
   const theme = await nativeLightTheme()
   const app = await renderFooter({

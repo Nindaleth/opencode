@@ -162,25 +162,27 @@ function DialogConnectedModels(props: {
 
     function toOptions(items: typeof favorites, category: string) {
       if (!showSections) return []
-      return items.flatMap((item) => {
-        const model = models().find((model) => model.providerID === item.providerID && model.id === item.modelID)
-        if (!model) return []
-        const provider = providers().get(model.providerID)
-        return [
-          {
-            key: item,
-            value: { providerID: model.providerID, modelID: model.id },
-            title: model.name,
-            releaseDate: model.time.released,
-            description: provider?.name ?? model.providerID,
-            category,
-            footer: trailing(model, isFavorite(item)),
-            onSelect: () => {
-              props.onSelect(model.providerID, model.id)
+      return items
+        .flatMap((item) => {
+          const model = models().find((model) => model.providerID === item.providerID && model.id === item.modelID)
+          if (!model) return []
+          const provider = providers().get(model.providerID)
+          return [
+            {
+              key: item,
+              value: { providerID: model.providerID, modelID: model.id },
+              title: model.name,
+              releaseDate: model.time.released,
+              description: provider?.name ?? model.providerID,
+              category,
+              footer: trailing(model, isFavorite(item)),
+              onSelect: () => {
+                props.onSelect(model.providerID, model.id)
+              },
             },
-          },
-        ]
-      })
+          ]
+        })
+        .toSorted((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }))
     }
 
     const favoriteOptions = toOptions(favorites, "Favorites")

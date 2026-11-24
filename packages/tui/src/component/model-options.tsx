@@ -12,12 +12,12 @@ export function prioritizeFavorites<T extends { value: { providerID: string; mod
   )
 }
 
-// The server owns model order (`Model.available()`: preferred free models first when signed out, newest first
-// otherwise). This only applies the picker's grouping and keeps the server's order for everything else.
+// The server owns provider discovery order. This applies picker grouping, free-model priority and title sorting.
 export function sortModelOptions<
   T extends {
     providerID?: string
     providerName?: string
+    title?: string
     free?: boolean
   },
 >(options: T[], grouped = true) {
@@ -31,7 +31,10 @@ export function sortModelOptions<
     const name = grouped ? (a.providerName ?? "").localeCompare(b.providerName ?? "") : 0
     if (name !== 0) return name
 
-    return Number(b.free === true) - Number(a.free === true)
+    return (
+      Number(b.free === true) - Number(a.free === true) ||
+      (grouped ? (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }) : 0)
+    )
   })
 }
 

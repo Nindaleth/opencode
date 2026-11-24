@@ -1149,12 +1149,12 @@ export function RunModelSelectBody(props: {
           return provider
         }
 
-        const name = a.providerName.localeCompare(b.providerName)
+        const name = a.providerName.localeCompare(b.providerName, undefined, { sensitivity: "base" })
         if (name !== 0) {
           return name
         }
 
-        return a.display.localeCompare(b.display)
+        return a.display.localeCompare(b.display, undefined, { sensitivity: "base" })
       }),
   )
   const controller = createSearchablePanelController({
