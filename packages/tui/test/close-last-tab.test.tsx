@@ -80,3 +80,21 @@ test("Closing a session tab with a new-session tab open keeps the TUI running", 
   expect(frame).toContain("Session to close")
   expect(setup.renderer.isDestroyed).toBe(false)
 })
+
+test("Switching away from a new-session tab with an unsent prompt keeps the tab open and reachable", async () => {
+  await using state = await tmpdir()
+  await using setup = await render(state.path, session.id)
+
+  await setup.waitForFrame((frame) => frame.includes("Session to close"))
+  await setup.mockInput.typeText("/new")
+  setup.mockInput.pressEnter()
+  await setup.waitForFrame((frame) => frame.includes("New session") && frame.includes("Ask anything"))
+  await setup.mockInput.typeText("unsent draft")
+  await setup.waitForFrame((frame) => frame.includes("unsent draft"))
+  setup.mockInput.pressArrow("down", { meta: true })
+  const frame = await setup.waitForFrame((frame) => !frame.includes("unsent draft"))
+
+  expect(frame).toContain("New session")
+  setup.mockInput.pressArrow("down", { meta: true })
+  await setup.waitForFrame((frame) => frame.includes("unsent draft"))
+})

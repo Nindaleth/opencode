@@ -7,7 +7,8 @@ import { useClient } from "./client"
 import { locationKey, useData } from "./data"
 import { withTimestampedFallback } from "@opencode/util/session-title-fallback"
 import { useEvent } from "./event"
-import { useRoute } from "./route"
+import { useRoute, type HomeRoute } from "./route"
+import { discardNewSessionDraft, hasNewSessionDraft } from "../component/prompt/draft-stash"
 import { useConfig } from "../config"
 import { useLocation } from "./location"
 import { useStorage } from "./storage"
@@ -46,6 +47,8 @@ export type ScrollAnchor = {
   target: AnchorTarget
   screenY: number
 }
+
+const NEW_SESSION_SLOT: SessionTab = { sessionID: "new", title: NEW_SESSION_TAB_TITLE }
 
 const empty = (): TabsState => ({ tabs: [], unread: {} })
 
@@ -150,6 +153,12 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       const sessionID = current()
       return sessionID !== undefined && !state().tabs.some((tab) => tab.sessionID === sessionID)
     }, false)
+    // where a new-session tab left with an unsent draft reopens
+    let newTabLocation: HomeRoute["location"]
+    createEffect(() => {
+      if (route.data.type === "home") newTabLocation = route.data.location
+    })
+    const parkedNewTab = () => enabled() && !newTab() && hasNewSessionDraft()
     // Where the viewed session's tab last sat. Another TUI sharing the tab list can close it while
     // this one keeps showing the session; closing it here then still moves to a neighbour.
     const currentTab = createMemo<{ sessionID: string; index: number } | undefined>((previous) => {
@@ -383,6 +392,32 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       if (selected) route.navigate(next ? { type: "session", sessionID: next } : { type: "home" })
     }
 
+    function close(sessionID?: string, options?: { exitOnLast?: boolean }) {
+      if (!enabled()) return
+      const target = sessionID ? root(sessionID) : current()
+      if (!target) {
+        if (route.data.type === "home") discardNewSessionDraft()
+        const previous = moveSessionTabHistory(history, state().tabs, undefined, -1)
+        history = previous.history
+        const session = previous.sessionID ?? state().tabs.at(-1)?.sessionID
+        if (route.data.type === "home" && session) route.navigate({ type: "session", sessionID: session })
+        if (route.data.type === "home" && !session && options?.exitOnLast !== false) props.onLastClose?.()
+        return
+      }
+      const index = state().tabs.findIndex((tab) => tab.sessionID === target)
+      const tab = state().tabs[index]
+      if (tab) setClosedTabs((entries) => recordClosedSessionTab(entries, tab, index))
+      const last = tab && state().tabs.length === 1 && route.data.type !== "home" && !parkedNewTab()
+      remove(target, true)
+      if (last && options?.exitOnLast !== false) props.onLastClose?.()
+    }
+
+    // the new-session tab sits after the session tabs in the strip, so keyboard navigation reaches it there
+    function openSlot(sessionID: string) {
+      if (sessionID !== NEW_SESSION_SLOT.sessionID) return route.navigate({ type: "session", sessionID })
+      if (route.data.type !== "home") route.navigate({ type: "home", location: newTabLocation })
+    }
+
     return {
       enabled,
       tabs() {
@@ -400,6 +435,7 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       newTab() {
         return newTab()
       },
+      parkedNewTab,
       current,
       status,
       scrollAnchor(sessionID: string) {
@@ -439,6 +475,10 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       },
       add() {
         if (!enabled()) return
+        if (parkedNewTab()) {
+          route.navigate({ type: "home", location: newTabLocation })
+          return
+        }
         const sessionID = current()
         const currentLocation = (sessionID ? data.session.get(sessionID)?.location : undefined) ?? location.ref
         route.navigate({
@@ -451,23 +491,11 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
           ),
         })
       },
-      close(sessionID?: string, options?: { exitOnLast?: boolean }) {
+      close,
+      closeNew() {
         if (!enabled()) return
-        const target = sessionID ? root(sessionID) : current()
-        if (!target) {
-          const previous = moveSessionTabHistory(history, state().tabs, undefined, -1)
-          history = previous.history
-          const session = previous.sessionID ?? state().tabs.at(-1)?.sessionID
-          if (route.data.type === "home" && session) route.navigate({ type: "session", sessionID: session })
-          if (route.data.type === "home" && !session && options?.exitOnLast !== false) props.onLastClose?.()
-          return
-        }
-        const index = state().tabs.findIndex((tab) => tab.sessionID === target)
-        const tab = state().tabs[index]
-        if (tab) setClosedTabs((entries) => recordClosedSessionTab(entries, tab, index))
-        const last = tab && state().tabs.length === 1 && route.data.type !== "home"
-        remove(target, true)
-        if (last && options?.exitOnLast !== false) props.onLastClose?.()
+        if (route.data.type === "home") return close()
+        discardNewSessionDraft()
       },
       reopen(sessionID?: string) {
         if (!enabled()) return
@@ -491,8 +519,10 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       },
       cycle(direction: 1 | -1) {
         if (!enabled()) return
-        const tab = cycleSessionTab(state().tabs, current(), direction)
-        if (tab) route.navigate({ type: "session", sessionID: tab.sessionID })
+        const withNew = newTab() || parkedNewTab()
+        const tabs = withNew ? [...state().tabs, NEW_SESSION_SLOT] : state().tabs
+        const tab = cycleSessionTab(tabs, newTab() ? NEW_SESSION_SLOT.sessionID : current(), direction)
+        if (tab) openSlot(tab.sessionID)
       },
       cycleUnread(direction: 1 | -1) {
         if (!enabled()) return
@@ -503,6 +533,7 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
       },
       selectIndex(index: number) {
         if (!enabled()) return
+        if (index === state().tabs.length && parkedNewTab()) return openSlot(NEW_SESSION_SLOT.sessionID)
         const tab = state().tabs[index]
         if (tab) route.navigate({ type: "session", sessionID: tab.sessionID })
       },

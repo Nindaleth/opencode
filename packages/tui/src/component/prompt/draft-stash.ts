@@ -1,4 +1,5 @@
 import type { WidthMethod } from "@opentui/core"
+import { createSignal } from "solid-js"
 import { appendPrompt, removePrompt, type PromptInfo } from "../../prompt/history"
 import type { PromptRef } from "./index"
 
@@ -8,15 +9,27 @@ import type { PromptRef } from "./index"
 export type DraftEntry = { prompt: PromptInfo; cursor: number }
 
 const byTab = new Map<string | undefined, DraftEntry>()
+// the new-session tab stays open while its composer is away and holds a draft
+const [newSessionDraft, setNewSessionDraft] = createSignal(false)
 
 export function takeDraft(sessionID: string | undefined) {
   const entry = byTab.get(sessionID)
   byTab.delete(sessionID)
+  if (sessionID === undefined) setNewSessionDraft(false)
   return entry
 }
 
 export function saveDraft(sessionID: string | undefined, entry: DraftEntry) {
   byTab.set(sessionID, entry)
+  if (sessionID === undefined) setNewSessionDraft(true)
+}
+
+export const hasNewSessionDraft = newSessionDraft
+
+/** Clears the new-session draft, whether it is stashed or still in its mounted composer. */
+export function discardNewSessionDraft() {
+  composers.get(undefined)?.reset()
+  takeDraft(undefined)
 }
 
 // Prompts an undo or revert appended, oldest first, so redo can take them back while keeping

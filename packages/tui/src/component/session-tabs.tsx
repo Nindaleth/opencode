@@ -111,6 +111,8 @@ export const EMPTY_SESSION_TAB_STATUS: SessionTabsStatus = {
 }
 export type SessionTabsController = Pick<ContextController, "tabs" | "current" | "select" | "close" | "move"> & {
   newTab?: () => boolean
+  parkedNewTab?: () => boolean
+  closeNew?: () => void
   add?: () => void
   recentlyClosed?: ContextController["recentlyClosed"]
   reopen?: ContextController["reopen"]
@@ -596,6 +598,8 @@ function VerticalSessionTabs(props: {
   const [preview, setPreview] = createSignal<{ sessionID: string; index: number }>()
   const [contextMenu, setContextMenu] = createSignal<TabContextMenuState>()
   const newTab = () => tabs.newTab?.() ?? false
+  const parkedNewTab = () => tabs.parkedNewTab?.() ?? false
+  const closeNew = () => (tabs.closeNew ? tabs.closeNew() : tabs.close())
   const activeID = createMemo(() => (newTab() ? undefined : tabs.current()))
   const ordered = createMemo(() => {
     const pending = preview()
@@ -1202,7 +1206,7 @@ function VerticalSessionTabs(props: {
                   {NEW_SESSION_TAB_TITLE}
                 </text>
               </Show>
-              <Show when={newTab() && !compact()}>
+              <Show when={(newTab() || parkedNewTab()) && !compact()}>
                 <text
                   position="absolute"
                   right={1}
@@ -1215,7 +1219,7 @@ function VerticalSessionTabs(props: {
                     if (suppressClick) return
                     if (!addHovered()) return
                     event.stopPropagation()
-                    tabs.close()
+                    closeNew()
                   }}
                 >
                   {addHovered() ? "×" : ""}
@@ -1319,6 +1323,8 @@ function HorizontalSessionTabs(props: {
   const activeNumber = () => theme.hue.interactive[200]
   const idleNumber = () => tint(theme.text.formfield.base, theme.background.base, 0.55)
   const newTab = () => tabs.newTab?.() ?? false
+  const parkedNewTab = () => tabs.parkedNewTab?.() ?? false
+  const closeNew = () => (tabs.closeNew ? tabs.closeNew() : tabs.close())
   const activeID = createMemo(() => (newTab() ? NEW_SESSION_TAB.sessionID : tabs.current()))
   const ordered = createMemo(() => {
     const pending = preview()
@@ -1327,8 +1333,8 @@ function HorizontalSessionTabs(props: {
   })
   // The promoted new-session slot joins the strip as the active tab; the idle plus affordance
   // and the promoted slot are mutually exclusive states of one control.
-  const items = createMemo(() => (newTab() ? [...ordered(), NEW_SESSION_TAB] : ordered()))
-  const showPlus = () => Boolean(tabs.add) && !newTab()
+  const items = createMemo(() => (newTab() || parkedNewTab() ? [...ordered(), NEW_SESSION_TAB] : ordered()))
+  const showPlus = () => Boolean(tabs.add) && !newTab() && !parkedNewTab()
   createEffect(() => {
     const pending = preview()
     if (!pending || dragging()) return
@@ -1497,8 +1503,8 @@ function HorizontalSessionTabs(props: {
     setDragging(undefined)
     const pending = preview()
     if (pending?.sessionID === source) tabs.move(pending.sessionID, pending.index)
-    if (source === NEW_SESSION_TAB.sessionID) return
-    tabs.select(source)
+    if (source !== NEW_SESSION_TAB.sessionID) return tabs.select(source)
+    if (!newTab()) tabs.add?.()
   }
 
   const drag = (event: MouseEvent) => {
@@ -1647,7 +1653,7 @@ function HorizontalSessionTabs(props: {
                   releaseCloseHold()
                   didDrag = false
                   setDragging(undefined)
-                  tabs.close(tab === NEW_SESSION_TAB ? undefined : tab.sessionID)
+                  tab === NEW_SESSION_TAB ? closeNew() : tabs.close(tab.sessionID)
                   event.preventDefault()
                   event.stopPropagation()
                   return
@@ -1742,7 +1748,7 @@ function HorizontalSessionTabs(props: {
                     if (hovered() !== tab.sessionID) return
                     event.stopPropagation()
                     holdCloseCell(tab.sessionID, event.x)
-                    tabs.close(tab === NEW_SESSION_TAB ? undefined : tab.sessionID)
+                    tab === NEW_SESSION_TAB ? closeNew() : tabs.close(tab.sessionID)
                   }}
                 >
                   {hovered() === tab.sessionID ? "✕" : ""}
