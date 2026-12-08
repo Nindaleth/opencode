@@ -186,3 +186,64 @@ test("Wayland clipboard was skipped for a container terminal without OSC 52", as
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test.each([
+  ["text/plain", "line 1\n\tline 2\n\n"],
+  ["text/plain;charset=utf-8", "utf-8 text\n"],
+  ["image/png", "\x89PNG\r\n\x1a\n"],
+])("pastes %s through Wayland when native reads are unsupported", async (mime, data) => {
+  const directory = await mkdtemp("/tmp/opencode/clipboard-")
+  try {
+    await Bun.write(path.join(directory, "content"), Buffer.from(data, "latin1"))
+    await Bun.write(
+      path.join(directory, "wl-paste"),
+      `#!/bin/sh
+if [ "$1" = "--list-types" ]; then
+  printf '%s\\n' "$OPENCODE_TEST_CLIPBOARD_TYPE"
+  exit 0
+fi
+[ "$1" = "--no-newline" ] && [ "$2" = "--type" ] || exit 2
+[ "$3" = "$OPENCODE_TEST_CLIPBOARD_TYPE" ] || exit 3
+cat "$OPENCODE_TEST_CLIPBOARD_FILE"
+`,
+    )
+    await chmod(path.join(directory, "wl-paste"), 0o755)
+    const child = Bun.spawn(
+      [
+        "bun",
+        "-e",
+        `
+      import { createTuiClipboard } from "./src/clipboard";
+      const clipboard = createTuiClipboard({
+        capabilities: { remote: true, osc52_support: "unknown" },
+        copyToClipboardOSC52: () => true,
+        clearClipboardOSC52: () => true,
+      });
+      try { console.log(JSON.stringify(await clipboard.read())); }
+      finally { await clipboard.dispose(); }
+    `,
+      ],
+      {
+        cwd: path.resolve(import.meta.dir, ".."),
+        env: {
+          ...Bun.env,
+          WAYLAND_DISPLAY: "wayland-test",
+          XDG_RUNTIME_DIR: directory,
+          PATH: `${directory}:${Bun.env.PATH}`,
+          OPENCODE_TEST_CLIPBOARD_TYPE: mime,
+          OPENCODE_TEST_CLIPBOARD_FILE: path.join(directory, "content"),
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    )
+    const output = await new Response(child.stdout).text()
+    expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
+    expect(JSON.parse(output)).toEqual({
+      mime: mime.split(";")[0],
+      data: mime === "image/png" ? Buffer.from(data, "latin1").toString("base64") : data,
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
