@@ -38,6 +38,8 @@ function SettingsLab(props: {
   locked?: boolean
   usage?: UsageLimitsInfo
   flags?: string[]
+  arm?: "on" | "off"
+  desktop?: boolean
   firstRun?: boolean
 }) {
   const history = createMemoryHistory()
@@ -55,6 +57,8 @@ function SettingsLab(props: {
       integrations={props.usage ? [goIntegration] : undefined}
       usageLimits={props.usage}
       flags={props.flags}
+      arm={props.arm}
+      desktop={props.desktop}
       firstRun={props.firstRun}
     >
       <div class="h-full min-h-[640px] w-full overflow-hidden bg-v2-background-bg-base">
@@ -113,9 +117,15 @@ export const Plugins = {
 
 /** Nothing connected yet: with Go onboarding, OpenCode Go is listed first under Popular. */
 export const ProvidersGoListed = {
-  args: { goOnboarding: true },
-  render: (args: { goOnboarding: boolean }) => (
-    <SettingsLab tab="providers" firstRun flags={args.goOnboarding ? ["go_onboarding"] : []} />
+  args: { goOnboarding: true, arm: "on", desktop: true },
+  render: (args: { goOnboarding: boolean; arm: "on" | "off"; desktop: boolean }) => (
+    <SettingsLab
+      tab="providers"
+      firstRun
+      flags={args.goOnboarding ? ["go_onboarding"] : []}
+      arm={args.arm}
+      desktop={args.desktop}
+    />
   ),
 }
 
